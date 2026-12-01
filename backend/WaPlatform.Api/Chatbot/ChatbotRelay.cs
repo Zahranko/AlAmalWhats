@@ -70,7 +70,7 @@ public class ChatbotRelay(ChatbotQueue queue, IServiceScopeFactory scopes, IHttp
         }
 
         // Human takeover: a staff member replied by hand recently, so the conversation is theirs.
-        var since = DateTime.UtcNow.AddHours(-o.HumanTakeoverHours);
+        var since = DateTime.UtcNow.AddMinutes(-o.HumanTakeoverMinutes);
         if (await db.Messages.AnyAsync(m => m.CustomerId == customer.Id && m.Direction == MessageDirections.Out
                 && m.Source == MessageSources.Reply && m.SentById != null && m.CreatedAt > since, ct))
             return;

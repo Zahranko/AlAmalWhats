@@ -28,7 +28,7 @@ public class ChatbotOptions
     public bool OnlyTestPhones { get; set; } = true;
 
     /// <summary>The bot stays quiet for this long after a staff member replied by hand.</summary>
-    public int HumanTakeoverHours { get; set; } = 12;
+    public int HumanTakeoverMinutes { get; set; } = 30;
 
     /// <summary>Messages older than this when their turn comes (e.g. after downtime) get no bot reply.</summary>
     public int MaxAgeMinutes { get; set; } = 10;

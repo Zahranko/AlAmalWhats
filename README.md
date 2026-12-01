@@ -154,7 +154,7 @@ in History), so it shows in the inbox like any other message and obeys the 24-ho
 - While `OnlyTestPhones` is true only the TestPhones numbers get bot replies, and nobody when the
   list is empty. Set it to false in `appsettings.json` to answer every customer.
 - Human takeover: once staff reply by hand, the bot stays quiet for that customer for
-  `Chatbot:HumanTakeoverHours` (12).
+  `Chatbot:HumanTakeoverMinutes` (30, counted from the latest staff reply).
 - Click-to-WhatsApp ad info (`referral`) is passed on, so the CRM lead records which ad it came from.
 - The hand-off is in memory: messages still waiting at a restart, or older than `MaxAgeMinutes`, get no bot reply.
 
