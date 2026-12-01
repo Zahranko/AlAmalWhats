@@ -10,7 +10,7 @@ import { Pagination, StatusBadge } from "@/components/messaging";
 
 const PAGE_SIZE = 50;
 const statuses = ["queued", "sending", "sent", "delivered", "read", "failed", "cancelled", "received"];
-const sources: [string, string][] = [["manual", "Single send"], ["reply", "Reply"], ["campaign", "Campaign"], ["api", "API"], ["system", "Automatic"]];
+const sources: [string, string][] = [["manual", "Single send"], ["reply", "Reply"], ["campaign", "Campaign"], ["api", "API"], ["system", "Automatic"], ["bot", "AI assistant"]];
 
 export default function HistoryPage() {
   return (
@@ -115,7 +115,7 @@ function History() {
                   {m.error && <p className="text-xs text-red-700">{m.error}</p>}
                 </td>
                 <td className="px-4 py-3"><StatusBadge status={m.status} /></td>
-                <td className="px-4 py-3 text-gray-600">{m.sentBy ?? (m.source === "system" ? "Automatic" : "—")}</td>
+                <td className="px-4 py-3 text-gray-600">{m.sentBy ?? (m.source === "system" ? "Automatic" : m.source === "bot" ? "AI assistant" : "—")}</td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
                   {m.status === "queued" && <button className="text-red-700 hover:underline" onClick={() => act(m, "cancel")}>Cancel</button>}
                   {m.status === "failed" && m.direction === "out" && <button className="text-brand-700 hover:underline" onClick={() => act(m, "resend")}>Resend</button>}

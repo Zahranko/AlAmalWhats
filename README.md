@@ -141,6 +141,23 @@ Admins create keys under **WhatsApp → API keys**. Calls send `X-Api-Key: wak_.
 - `GET /api/v1/messages/{id}`: status (each key sees only its own messages)
 - `GET /api/v1/templates`: approved templates and their variables
 
+### AI chatbot (incoming messages)
+
+When `Chatbot:Enabled` is true, every incoming customer message (except STOP/START and reactions) is
+sent by `ChatbotRelay` to the hospital AI chatbot (`D:\chatbot`, `POST /api/channels/whatsapp`
+with `X-Chatbot-Secret`). Its answer is queued as a normal reply with source `bot` ("AI assistant"
+in History), so it shows in the inbox like any other message and obeys the 24-hour window and opt-out.
+
+- `Chatbot:Enabled`, `Chatbot:Url`, `Chatbot:OnlyTestPhones` live in `appsettings.json` (git, deployed by CI).
+- `Chatbot__Secret` and `Chatbot__TestPhones__0..n` go in `/opt/apps/whatsapp-api/app.env` by hand
+  (this repo is public, and the pipeline never sends settings: it would replace the whole file).
+- While `OnlyTestPhones` is true only the TestPhones numbers get bot replies, and nobody when the
+  list is empty. Set it to false in `appsettings.json` to answer every customer.
+- Human takeover: once staff reply by hand, the bot stays quiet for that customer for
+  `Chatbot:HumanTakeoverHours` (12).
+- Click-to-WhatsApp ad info (`referral`) is passed on, so the CRM lead records which ad it came from.
+- The hand-off is in memory: messages still waiting at a restart, or older than `MaxAgeMinutes`, get no bot reply.
+
 ### Linking to a patient's chat
 
 Other hospital systems open a chat with `https://whatsapp.alamalhospitaljo.com/inbox?phone=962791234567&name=...&file=...`. The inbox finds the customer with that number, adds them (name and file number from the link) if they have never been messaged, and opens their chat. Signing in on the way keeps the link.

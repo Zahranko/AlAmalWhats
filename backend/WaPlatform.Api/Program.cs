@@ -32,10 +32,14 @@ builder.Services.Configure<WhatsAppOptions>(builder.Configuration.GetSection("Wh
 builder.Services.AddHttpClient<WhatsAppClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<MessageService>();
 builder.Services.AddScoped<TemplateSyncService>();
+builder.Services.Configure<WaPlatform.Api.Chatbot.ChatbotOptions>(builder.Configuration.GetSection("Chatbot"));
+builder.Services.AddSingleton<WaPlatform.Api.Chatbot.ChatbotQueue>();
+builder.Services.AddHttpClient(WaPlatform.Api.Chatbot.ChatbotRelay.HttpClientName);
 if (!isCli)
 {
     builder.Services.AddHostedService<SendWorker>();
     builder.Services.AddHostedService<WebhookProcessor>();
+    builder.Services.AddHostedService<WaPlatform.Api.Chatbot.ChatbotRelay>();
     builder.Services.AddHostedService<MaintenanceService>();
 }
 

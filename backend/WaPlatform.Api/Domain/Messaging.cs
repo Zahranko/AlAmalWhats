@@ -147,6 +147,8 @@ public static class MessageSources
     public const string Campaign = "campaign";
     public const string Api = "api";
     public const string System = "system";
+    /// <summary>Answer written by the AI chatbot.</summary>
+    public const string Bot = "bot";
 }
 
 public class Campaign

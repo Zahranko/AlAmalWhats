@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using WaPlatform.Api.Chatbot;
 using WaPlatform.Api.Data;
 using WaPlatform.Api.Domain;
 
@@ -10,7 +11,8 @@ namespace WaPlatform.Api.Services;
 /// opt-out keywords) and template status changes. Each step is idempotent, because Meta can
 /// deliver the same event more than once.
 /// </summary>
-public class WebhookProcessor(WorkerStartDelay startDelay, IServiceScopeFactory scopes, WebhookWakeup wakeup, ChangeFeed feed, ILogger<WebhookProcessor> log) : BackgroundService
+public class WebhookProcessor(WorkerStartDelay startDelay, IServiceScopeFactory scopes, WebhookWakeup wakeup, ChangeFeed feed,
+    ChatbotQueue chatbot, ILogger<WebhookProcessor> log) : BackgroundService
 {
     private static readonly HashSet<string> StopWords = new(StringComparer.OrdinalIgnoreCase)
         { "stop", "unsubscribe", "إيقاف", "ايقاف", "توقف", "الغاء", "إلغاء", "الغاء الاشتراك", "إلغاء الاشتراك" };
@@ -51,9 +53,10 @@ public class WebhookProcessor(WorkerStartDelay startDelay, IServiceScopeFactory 
         var done = 0;
         foreach (var e in events)
         {
+            var forBot = new List<(Message Message, JsonNode? Referral)>();
             try
             {
-                var complete = await ApplyAsync(db, messages, JsonNode.Parse(e.Payload), e.ReceivedAt, ct);
+                var complete = await ApplyAsync(db, messages, JsonNode.Parse(e.Payload), e.ReceivedAt, forBot, ct);
                 if (!complete) { db.ChangeTracker.Clear(); continue; } // try again on a later pass
 
                 // The event's effects and its "processed" mark commit together.
@@ -63,6 +66,8 @@ public class WebhookProcessor(WorkerStartDelay startDelay, IServiceScopeFactory 
                     .ExecuteUpdateAsync(s => s.SetProperty(w => w.ProcessedAt, DateTime.UtcNow), ct);
                 await tx.CommitAsync(ct);
                 db.ChangeTracker.Clear();
+                // Only once committed: the relay reads the message back by id.
+                foreach (var (m, referral) in forBot) chatbot.Enqueue(new ChatbotItem(m.Id, referral));
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -78,7 +83,8 @@ public class WebhookProcessor(WorkerStartDelay startDelay, IServiceScopeFactory 
     }
 
     /// <summary>Returns false when the event should be retried later.</summary>
-    private async Task<bool> ApplyAsync(AppDbContext db, MessageService messages, JsonNode? payload, DateTime receivedAt, CancellationToken ct)
+    private async Task<bool> ApplyAsync(AppDbContext db, MessageService messages, JsonNode? payload, DateTime receivedAt,
+        List<(Message, JsonNode?)> forBot, CancellationToken ct)
     {
         foreach (var entry in payload?["entry"]?.AsArray() ?? [])
         foreach (var change in entry?["changes"]?.AsArray() ?? [])
@@ -94,7 +100,7 @@ public class WebhookProcessor(WorkerStartDelay startDelay, IServiceScopeFactory 
 
                 var contacts = value["contacts"]?.AsArray();
                 foreach (var msg in value["messages"]?.AsArray() ?? [])
-                    await ApplyInboundAsync(db, messages, msg!, contacts, ct);
+                    await ApplyInboundAsync(db, messages, msg!, contacts, forBot, ct);
             }
             else if (field == "message_template_status_update")
             {
@@ -150,7 +156,8 @@ public class WebhookProcessor(WorkerStartDelay startDelay, IServiceScopeFactory 
         return true;
     }
 
-    private async Task ApplyInboundAsync(AppDbContext db, MessageService messages, JsonNode m, JsonArray? contacts, CancellationToken ct)
+    private async Task ApplyInboundAsync(AppDbContext db, MessageService messages, JsonNode m, JsonArray? contacts,
+        List<(Message, JsonNode?)> forBot, CancellationToken ct)
     {
         var wamid = m["id"]?.GetValue<string>();
         var from = m["from"]?.GetValue<string>();
@@ -196,6 +203,9 @@ public class WebhookProcessor(WorkerStartDelay startDelay, IServiceScopeFactory 
             messages.QueueReply(customer, StartReply, null, null, MessageSources.System);
             log.LogInformation("Customer {Phone} opted back in.", from);
         }
+        // Anything but a STOP/START keyword or a reaction goes to the AI chatbot (if enabled).
+        else if (type != "reaction" && !(keyword is not null && (StopWords.Contains(keyword) || StartWords.Contains(keyword))))
+            forBot.Add((message, m["referral"]?.DeepClone()));
         customer.UpdatedAt = DateTime.UtcNow;
     }
 
